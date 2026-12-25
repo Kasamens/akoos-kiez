@@ -92,7 +92,41 @@ body {
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-<meta name="robots" content="noindex"><style>@media (orientation:portrait) and (pointer:coarse){body::after{content:'Bitte dreh dein Handy quer.\A Please turn your phone sideways.';white-space:pre-line;position:fixed;left:0;right:0;top:12%;text-align:center;color:#fff6e4;font:600 20px/1.6 sans-serif;z-index:9}}</style>
+<meta name="robots" content="noindex"><style>html.quer{position:fixed;inset:0;overflow:hidden}html.quer body{position:fixed;top:0;left:0;transform-origin:0 0}</style><script>
+// Phones held upright get the game sideways, without having to change the phone's rotation lock.
+// The page is turned by 90 degrees, and Godot is told the turned size and the turned touch positions.
+(function () {
+	const get = (o, k) => Object.getOwnPropertyDescriptor(o, k).get;
+	const width = get(window, 'innerWidth'), height = get(window, 'innerHeight');
+	const W = () => width.call(window), H = () => height.call(window);
+	const phone = matchMedia('(pointer: coarse)');
+	const turned = () => phone.matches && H() > W();
+	Object.defineProperty(window, 'innerWidth', {configurable: true, get: () => turned() ? H() : W()});
+	Object.defineProperty(window, 'innerHeight', {configurable: true, get: () => turned() ? W() : H()});
+	for (const type of [window.Touch, window.MouseEvent]) {
+		if (!type) continue;
+		const x = get(type.prototype, 'clientX'), y = get(type.prototype, 'clientY');
+		Object.defineProperty(type.prototype, 'clientX', {configurable: true, get() { return turned() ? y.call(this) : x.call(this); }});
+		Object.defineProperty(type.prototype, 'clientY', {configurable: true, get() { return turned() ? W() - x.call(this) : y.call(this); }});
+	}
+	const rect = Element.prototype.getBoundingClientRect;
+	HTMLCanvasElement.prototype.getBoundingClientRect = function () {
+		return turned() ? new DOMRect(0, 0, this.offsetWidth, this.offsetHeight) : rect.call(this);
+	};
+	function turn() {
+		const t = turned(), b = document.body;
+		document.documentElement.classList.toggle('quer', t);
+		if (!b) return;
+		b.style.width = t ? H() + 'px' : '';
+		b.style.height = t ? W() + 'px' : '';
+		b.style.transform = t ? 'translateX(' + W() + 'px) rotate(90deg)' : '';
+	}
+	addEventListener('resize', turn);
+	addEventListener('orientationchange', turn);
+	phone.addEventListener('change', turn);
+	document.addEventListener('DOMContentLoaded', turn);
+})();
+</script>
 	</head>
 	<body>
 		<canvas id="canvas">
